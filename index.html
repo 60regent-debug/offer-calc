@@ -16,11 +16,13 @@
   section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
   h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:600}
   label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
-  input,select{width:100%;font-size:17px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+  input,select,textarea{width:100%;font-size:17px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-family:inherit}
+  textarea{font-size:14px;line-height:1.5;resize:vertical}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
   .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .links a{font-size:13px;padding:6px 10px;border-radius:999px;background:#eef2ff;color:var(--acc);text-decoration:none}
+  .calcd{font-size:15px;margin-top:6px;padding:8px 10px;background:#f1f5f9;border-radius:8px}
   .verdict{border-radius:12px;padding:16px;text-align:center;margin-bottom:12px}
   .verdict .big{font-size:30px;font-weight:700}
   .verdict .msg{font-size:15px;margin-top:4px}
@@ -36,12 +38,13 @@
   details{margin-top:10px} summary{cursor:pointer;color:var(--sub);font-size:14px}
   .note{font-size:12px;color:var(--sub);line-height:1.6}
   .btn{font-size:14px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer}
+  .btn.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
 </head>
 <body>
 <header>
   <h1>オファー判定（無在庫）</h1>
-  <p>元ネタの値段・諸経費・オファー額を入れると、利益と「どこまで下げられるか」がすぐ出ます</p>
+  <p>商品代金・推定重量・オファー額を入れると、原価（USD）と「どこまで下げられるか」がすぐ出ます</p>
 </header>
 <main>
 <section>
@@ -50,27 +53,14 @@
   <input id="kw" placeholder="例：Saber Garden of Avalon 1/7">
   <div class="links" id="links"></div>
   <div class="row">
-    <div><label>元ネタの値段（円・税込）</label><input id="cost" type="number" inputmode="numeric" placeholder="18599"></div>
-    <div><label>国内送料（円）</label><input id="dom" type="number" inputmode="numeric" value="0"></div>
+    <div><label>商品代金（円・税込）</label><input id="cost" type="number" inputmode="numeric" placeholder="18599"></div>
+    <div><label>国内送料（円・あれば）</label><input id="dom" type="number" inputmode="numeric" value="0"></div>
   </div>
 
-  <h2 style="margin-top:18px">② 送り先と送料</h2>
-  <div class="row">
-    <div><label>送り先</label>
-      <select id="dest">
-        <option value="uk">イギリス（UK）</option>
-        <option value="eu">EU</option>
-        <option value="ca">カナダ・オーストラリア</option>
-        <option value="us">アメリカ（US）</option>
-        <option value="other">その他の国</option>
-      </select></div>
-    <div><label>発送方法</label>
-      <select id="method"><option value="ems">EMS</option><option value="dhl">DHL（SpeedPAK／Orange Connex）</option></select></div>
-  </div>
-  <label>国際送料（円）<span class="note">　発送方法ごとに最後の値を覚えます</span></label>
-  <input id="ship" type="number" inputmode="numeric" placeholder="6700">
-  <label>その他の経費（円）：関税の前払い・SOSCオプション等</label>
-  <input id="other" type="number" inputmode="numeric" value="0">
+  <h2 style="margin-top:18px">② 国際送料（EMS）</h2>
+  <label>商品の推定重量（g）</label>
+  <input id="wt" type="number" inputmode="numeric" placeholder="2500">
+  <div class="calcd" id="shipinfo">重量を入れると送料が自動で出ます</div>
 
   <h2 style="margin-top:18px">③ eBayの金額</h2>
   <label>通貨</label>
@@ -81,47 +71,50 @@
   </div>
 
   <details>
-    <summary>設定（為替・手数料率・目標利益）</summary>
+    <summary>設定（為替・計算式の数字）</summary>
     <div class="row">
-      <div><label>為替 1USD＝円（自動取得・手で直してもOK）</label><input id="fx" type="number" step="0.01" value="157"></div>
-      <div><label>目標の最低利益（円）</label><input id="target" type="number" value="5000"></div>
-    </div>
-    <div class="row">
-      <div><label>Payoneer受取の差（%）</label><input id="pyd" type="number" step="0.1" value="1.0"></div>
+      <div><label>為替 1USD＝円（自動取得・手で直してもOK）</label><input id="fx" type="number" step="0.01" value="155"></div>
       <div><label>&nbsp;</label><button class="btn" id="fxbtn" type="button">為替を今取り直す</button></div>
     </div>
     <p class="note" id="fxinfo">為替を取得中…</p>
     <div class="row3">
-      <div><label>手数料% UK</label><input id="f_uk" type="number" step="0.01" value="13.43"></div>
-      <div><label>手数料% US</label><input id="f_us" type="number" step="0.01" value="16.06"></div>
-      <div><label>手数料% その他</label><input id="f_other" type="number" step="0.01" value="15.30"></div>
+      <div><label>為替から引く円</label><input id="fxadj" type="number" step="0.1" value="8"></div>
+      <div><label>掛ける倍率</label><input id="mult" type="number" step="0.01" value="1.17"></div>
+      <div><label>SOSCオプション料（円）</label><input id="sosc" type="number" value="1150"></div>
     </div>
     <div class="row">
-      <div><label>1件あたり固定手数料（$）</label><input id="f_fix" type="number" step="0.01" value="0.40"></div>
+      <div><label>原価に上乗せしたい最低利益（$）</label><input id="margin" type="number" step="0.1" value="0"></div>
       <div></div>
     </div>
-    <p class="note">初期値は9期実績表（2026年11月分・15件）から逆算した目安です。手数料率＝(プラットフォーム手数料−$0.40)÷販売金額。目標の最低利益5,000円とPayoneerの差1.0%は仮の値です。判定は税還付を含めない利益で行い、還付込みの金額は参考で並べて出します。設定はこのブラウザに保存されます。</p>
+    <p class="note">原価（USD）＝((商品代金＋国内送料＋国際送料)÷(為替−8))×1.17（小数第2位を四捨五入）。手数料は1.17に含めています。国際送料＝EMS第3地帯の料金（日本郵便の料金表・〜30kg）＋SOSCオプション料。オファーが「原価＋上乗せ」以上なら受けてOKと判定します。利益（円）は「オファー÷1.17×(為替−8)−仕入れ・送料」で出した目安です。設定はこのブラウザに保存されます。</p>
     <button class="btn" id="reset">初期値に戻す</button>
   </details>
 </section>
 
 <section>
   <h2>判定</h2>
-  <div id="verdict" class="verdict none"><div class="big">—</div><div class="msg">元ネタの値段・送料・オファー額を入れてください</div></div>
+  <div id="verdict" class="verdict none"><div class="big">—</div><div class="msg">商品代金・重量・オファー額を入れてください</div></div>
   <div class="kpis">
-    <div class="kpi"><div class="t">このオファーでの利益</div><div class="v" id="k_offer">—</div><div class="t" id="k_offer_r"></div></div>
-    <div class="kpi"><div class="t">出品価格のままの利益</div><div class="v" id="k_list">—</div><div class="t" id="k_list_r"></div></div>
-    <div class="kpi"><div class="t">目標利益を守れる最低ライン</div><div class="v" id="k_min">—</div></div>
-    <div class="kpi"><div class="t">赤字にならない最低ライン</div><div class="v" id="k_be">—</div></div>
+    <div class="kpi"><div class="t">原価（USD）</div><div class="v" id="k_cost">—</div><div class="t" id="k_cost_r"></div></div>
+    <div class="kpi"><div class="t">このオファーとの差</div><div class="v" id="k_offer">—</div><div class="t" id="k_offer_r"></div></div>
+    <div class="kpi"><div class="t">受けてよい最低ライン</div><div class="v" id="k_min">—</div><div class="t" id="k_min_r"></div></div>
+    <div class="kpi"><div class="t">出品価格のままの差</div><div class="v" id="k_list">—</div><div class="t" id="k_list_r"></div></div>
   </div>
-  <p class="note" id="counter"></p>
+
+  <h2 style="margin-top:14px">カウンターオファーの文面</h2>
+  <div class="row">
+    <div><label>提示する金額（空欄なら目安を使います）</label><input id="ctr" type="number" inputmode="decimal" step="1"></div>
+    <div><label>&nbsp;</label><button class="btn primary" id="copy" type="button">文面をコピー</button></div>
+  </div>
+  <p class="note" id="ctrnote"></p>
+  <textarea id="ctrmsg" rows="5" readonly></textarea>
 
   <h2 style="margin-top:14px">値下げ早見表</h2>
   <table>
-    <thead><tr><th>金額</th><th>値引き</th><th>利益</th><th>還付込み</th></tr></thead>
+    <thead><tr><th>金額</th><th>値引き</th><th>原価との差</th><th>利益の目安</th><th>還付込み</th></tr></thead>
     <tbody id="ladder"></tbody>
   </table>
-  <p class="note">緑＝目標以上／黄＝黒字だが目標未満／赤＝赤字。太枠＝今来ているオファー。</p>
+  <p class="note">緑＝受けてOK／黄＝原価以上だが上乗せ未満／赤＝原価割れ。太枠＝今来ているオファー。</p>
 
   <details>
     <summary>計算の内訳</summary>
@@ -132,22 +125,24 @@
 
 <script>
 const $=id=>document.getElementById(id);
-const DEF={fx:157,pyd:1.0,target:5000,f_uk:13.43,f_us:16.06,f_other:15.30,f_fix:0.40};
-const SAVE=["fx","pyd","target","f_uk","f_us","f_other","f_fix","dest","method","cur"];
+// EMS 第3地帯（オセアニア・カナダ・メキシコ・中近東・ヨーロッパ）料金：[〜g, 円]（日本郵便 料金表 2026-12-04確認）
+const EMS3=[[500,3150],[600,3400],[700,3650],[800,3900],[900,4150],[1000,4400],[1250,5000],[1500,5550],[1750,6150],[2000,6700],[2500,7750],[3000,8800],[3500,9850],[4000,10900],[4500,11950],[5000,13000],[5500,14050],[6000,15100],[7000,17200],[8000,19300],[9000,21400],[10000,23500],[11000,25600],[12000,27700],[13000,29800],[14000,31900],[15000,34000],[16000,36100],[17000,38200],[18000,40300],[19000,42400],[20000,44500],[21000,46600],[22000,48700],[23000,50800],[24000,52900],[25000,55000],[26000,57100],[27000,59200],[28000,61300],[29000,63400],[30000,65500]];
+const DEF={fx:155,fxadj:8,mult:1.17,sosc:1150,margin:0};
+const SAVE=["fx","fxadj","mult","sosc","margin","cur"];
+const KEY="offerCalc2";
 let RATES={USD:1}; // 1USD=何<通貨>
 const yen=v=>(v<0?"−":"")+"¥"+Math.round(Math.abs(v)).toLocaleString();
 const SYM={USD:"$",GBP:"£",EUR:"€",CAD:"C$",AUD:"A$"};
-const money=v=>SYM[$("cur").value]+v.toFixed(2);
+const MSYM={USD:"US$",GBP:"£",EUR:"€",CAD:"C$",AUD:"A$"};
+const cur=()=>$("cur").value;
+const money=v=>SYM[cur()]+v.toFixed(2);
+const usd1=v=>(v<0?"−":"")+"$"+Math.abs(v).toFixed(1);
+const r1=v=>Math.round(v*10+1e-9)/10; // 小数第2位を四捨五入
 const num=id=>parseFloat($(id).value)||0;
 let st={};
-function load(){try{st=JSON.parse(localStorage.getItem("offerCalc")||"{}");for(const k of SAVE){if(st[k]!==undefined)$(k).value=st[k];}
-  if(st.ship_ems===undefined)st.ship_ems="";if(st.ship_dhl===undefined)st.ship_dhl="";$("ship").value=st["ship_"+$("method").value]||"";}catch(e){}}
-function save(){for(const k of SAVE)st[k]=$(k).value;st["ship_"+$("method").value]=$("ship").value;localStorage.setItem("offerCalc",JSON.stringify(st));}
+function load(){try{st=JSON.parse(localStorage.getItem(KEY)||"{}");for(const k of SAVE){if(st[k]!==undefined)$(k).value=st[k];}}catch(e){}}
+function save(){for(const k of SAVE)st[k]=$(k).value;localStorage.setItem(KEY,JSON.stringify(st));}
 
-// 為替：1USD=円（Payoneerの差を引いた実効レート）
-function fxEff(){return num("fx")*(1-num("pyd")/100);}
-// 入力通貨→USD
-function toUSD(v){const r=RATES[$("cur").value]||1;return v/r;}
 async function fetchFx(){
   $("fxinfo").textContent="為替を取得中…";
   try{
@@ -155,7 +150,7 @@ async function fetchFx(){
     const d=await r.json();
     RATES=Object.assign({USD:1},d.rates);
     $("fx").value=d.rates.JPY.toFixed(2);
-    $("fxinfo").textContent=`${d.date}時点（欧州中央銀行の参考レート）：1USD＝${d.rates.JPY.toFixed(2)}円／1GBP＝${(d.rates.JPY/d.rates.GBP).toFixed(2)}円。Payoneerの差を引いた計算用レート：1USD＝${fxEff().toFixed(2)}円`;
+    $("fxinfo").textContent=`${d.date}時点（欧州中央銀行の参考レート）：1USD＝${d.rates.JPY.toFixed(2)}円／1GBP＝${(d.rates.JPY/d.rates.GBP).toFixed(2)}円`;
     st.rates=RATES;st.ratesDate=d.date;save();
   }catch(e){
     if(st.rates){RATES=st.rates;$("fxinfo").textContent=`取得できませんでした。前回（${st.ratesDate}）のレートを使っています`;}
@@ -164,19 +159,24 @@ async function fetchFx(){
   calc();
 }
 
-function feeRate(){const d=$("dest").value;return (d==="uk"?num("f_uk"):d==="us"?num("f_us"):num("f_other"))/100;}
-function cost(){return num("cost")+num("dom")+num("ship")+num("other");}
-function profit(price){ // price=入力通貨
-  const usd=toUSD(price);
-  const fee=usd*feeRate()+num("f_fix");
-  const net=(usd-fee)*fxEff();
-  const margin=net-cost();
-  const refund=num("cost")*10/110;
-  return {usd,fee,net,margin,refund,withR:margin+refund};
+const toUSD=v=>v/(RATES[cur()]||1);
+const fromUSD=v=>v*(RATES[cur()]||1);
+function emsFee(g){if(!(g>0))return null;const r=EMS3.find(([w])=>g<=w);return r?r[1]:undefined;}
+function denom(){return num("fx")-num("fxadj");}
+function base(){ // 円
+  const ems=emsFee(num("wt"));
+  const ship=ems?ems+num("sosc"):null;
+  return {ems,ship,total:num("cost")+num("dom")+(ship||0)};
 }
-// 還付なし利益がpになる価格（入力通貨）
-function priceFor(p){const usd=((p+cost())/fxEff()+num("f_fix"))/(1-feeRate());return usd*(RATES[$("cur").value]||1);}
-function cls(t){return t>=num("target")?"ok":t>=0?"mid":"ng";}
+function costUSD(){return r1(base().total/denom()*num("mult"));}
+function evalP(price){ // price=入力通貨
+  const u=toUSD(price),c=costUSD();
+  const diff=u-c;
+  const prof=u/num("mult")*denom()-base().total;
+  const refund=(num("cost")+num("dom"))*10/110;
+  return {u,diff,prof,refund,withR:prof+refund};
+}
+function cls(diff){return diff>=num("margin")-1e-9?"ok":diff>=0?"mid":"ng";}
 
 function links(){
   const q=encodeURIComponent($("kw").value.trim());
@@ -190,49 +190,81 @@ function links(){
   $("links").innerHTML=q?L.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(""):'<span class="note">キーワードを入れると各サイトの検索リンクが出ます</span>';
 }
 
+function ctrMsg(amount){
+  const a=amount>0?MSYM[cur()]+(Number.isInteger(amount)?amount:amount.toFixed(2)):MSYM[cur()]+"XXX";
+  return `Thank you for your offer.\nI appreciate your interest in this item. The best price I can offer at the moment is ${a}. I'll keep this counteroffer available for the next 24 hours.\nThank you for your understanding.`;
+}
+
+function clearOut(msg){
+  $("verdict").className="verdict none";$("verdict").innerHTML=`<div class="big">—</div><div class="msg">${msg}</div>`;
+  ["k_cost","k_offer","k_min","k_list"].forEach(i=>$(i).textContent="—");["k_cost_r","k_offer_r","k_min_r","k_list_r"].forEach(i=>$(i).textContent="");
+  $("ladder").innerHTML="";$("breakdown").innerHTML="";$("ctrnote").textContent="";$("ctrmsg").value=ctrMsg(num("ctr"));
+}
+
 function calc(){
   save();links();
-  const list=num("list"),offer=num("offer"),T=num("target");
-  if(!(num("cost")>0&&list>0)){$("verdict").className="verdict none";$("verdict").innerHTML='<div class="big">—</div><div class="msg">元ネタの値段・送料・出品価格を入れてください</div>';
-    ["k_offer","k_list","k_min","k_be"].forEach(i=>$(i).textContent="—");["k_offer_r","k_list_r"].forEach(i=>$(i).textContent="");
-    $("ladder").innerHTML="";$("breakdown").innerHTML="";$("counter").textContent="";return;}
-  const pl=profit(list),minP=priceFor(T),be=priceFor(0);
-  $("k_list").textContent=yen(pl.margin);$("k_list_r").textContent="還付込みなら "+yen(pl.withR);
-  $("k_min").textContent=money(minP)+"（"+Math.round((1-minP/list)*100)+"%引き）";
-  $("k_be").textContent=money(be);
-  let rows=[];
+  const b=base(),wt=num("wt");
+  if(!(wt>0))$("shipinfo").textContent="重量を入れると送料が自動で出ます";
+  else if(b.ems===undefined)$("shipinfo").textContent="30kgを超えるとEMSの料金表にありません";
+  else $("shipinfo").innerHTML=`国際送料 <b>${yen(b.ship)}</b>（EMS第3地帯 ${yen(b.ems)}＋SOSC ${yen(num("sosc"))}）`;
+  if(!(num("cost")>0&&b.ems)){clearOut("商品代金と重量を入れてください");return;}
+  if(!(denom()>0)){clearOut("為替を確認してください");return;}
+  const c=costUSD(),M=num("margin"),minU=c+M,minP=fromUSD(minU),list=num("list"),offer=num("offer");
+  $("k_cost").textContent="$"+c.toFixed(1);
+  $("k_cost_r").textContent=cur()!=="USD"?"＝"+money(fromUSD(c)):"";
+  $("k_min").textContent=money(minP);
+  $("k_min_r").textContent=M>0?`原価＋$${M.toFixed(1)}`:"＝原価";
+  if(list>0){const pl=evalP(list);$("k_list").textContent=usd1(pl.diff);$("k_list_r").textContent="利益の目安 "+yen(pl.prof);}
+  else{$("k_list").textContent="—";$("k_list_r").textContent="";}
+
+  let sug=null;
   if(offer>0){
-    const po=profit(offer),c=cls(po.margin);
-    $("k_offer").textContent=yen(po.margin);$("k_offer_r").textContent="還付込みなら "+yen(po.withR);
-    const big=c==="ok"?"受けてOK":c==="mid"?"カウンター推奨":"断る／カウンター";
-    const msg=c==="ok"?`目標（${yen(T)}）以上の利益が出ます`:c==="mid"?`黒字ですが目標（${yen(T)}）に届きません`:`このままだと赤字です（還付込みなら ${yen(po.withR)}）`;
-    $("verdict").className="verdict "+c;$("verdict").innerHTML=`<div class="big">${big}</div><div class="msg">${msg}</div>`;
-    if(c!=="ok"){const mid=(offer+list)/2,ctr=Math.min(Math.max(minP,mid),list);
-      $("counter").textContent=`カウンターの目安：${money(ctr)}（目標ライン ${money(minP)} と、オファーと出品価格の中間 ${money(mid)} の高いほう）→ 利益 ${yen(profit(ctr).margin)}`;
-    }else $("counter").textContent="";
-    rows.push(offer);
+    const po=evalP(offer),k=cls(po.diff);
+    $("k_offer").textContent=usd1(po.diff);$("k_offer_r").textContent="利益の目安 "+yen(po.prof)+"（還付込み "+yen(po.withR)+"）";
+    const big=k==="ok"?"受けてOK":k==="mid"?"カウンター推奨":"カウンター／断る";
+    const msg=k==="ok"?`オファーが最低ライン（${money(minP)}）以上です`:k==="mid"?`原価は超えていますが、上乗せ分（$${M.toFixed(1)}）に届きません`:`原価（${money(fromUSD(c))}）を下回っています`;
+    $("verdict").className="verdict "+k;$("verdict").innerHTML=`<div class="big">${big}</div><div class="msg">${msg}</div>`;
+    if(k!=="ok"){
+      const top=list>0?list:Infinity;
+      const mid=list>0?(offer+list)/2:minP;
+      sug=Math.ceil(Math.min(Math.max(minP,mid),top));
+      $("ctrnote").textContent=`カウンターの目安：${money(sug)}（最低ライン ${money(minP)} と、オファーと出品価格の中間の高いほう・切り上げ）`;
+    }else $("ctrnote").textContent="受けてOKの金額です。カウンターするときは金額を入れてください";
     $("breakdown").innerHTML=[
-      ["オファー額",money(offer)+($("cur").value!=="USD"?"（＝$"+po.usd.toFixed(2)+"）":"")],
-      ["eBay手数料","$"+po.fee.toFixed(2)+"（"+(feeRate()*100).toFixed(2)+"%＋$"+num("f_fix").toFixed(2)+"）"],
-      ["入金見込み（円）",yen(po.net)+"（1USD＝"+fxEff().toFixed(2)+"円）"],["元ネタ",yen(-num("cost"))],["国内送料",yen(-num("dom"))],
-      ["国際送料（"+($("method").value==="ems"?"EMS":"DHL")+"）",yen(-num("ship"))],["その他経費",yen(-num("other"))],
-      ["利益（判定に使う・還付なし）",yen(po.margin)],["税還付（仕入×10/110）",yen(po.refund)],["還付込みの利益",yen(po.withR)]
-    ].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+      ["商品代金",yen(num("cost"))],["国内送料",yen(num("dom"))],["国際送料（EMS第3地帯＋SOSC）",yen(b.ship)],
+      ["合計（円）",yen(b.total)],
+      ["計算用の為替",`1USD＝${num("fx").toFixed(2)}−${num("fxadj")}＝${denom().toFixed(2)}円`],
+      ["原価（USD）",`${yen(b.total)}÷${denom().toFixed(2)}×${num("mult")}＝$${c.toFixed(1)}`],
+      ["オファー額",money(offer)+(cur()!=="USD"?"（＝$"+po.u.toFixed(2)+"）":"")],
+      ["原価との差",usd1(po.diff)],
+      ["利益の目安（円）",yen(po.prof)],["税還付（仕入×10/110・参考）",yen(po.refund)],["還付込みの利益",yen(po.withR)]
+    ].map(([a,v])=>`<tr><td>${a}</td><td>${v}</td></tr>`).join("");
   }else{
-    $("k_offer").textContent="—";$("k_offer_r").textContent="";$("verdict").className="verdict none";$("verdict").innerHTML='<div class="big">—</div><div class="msg">オファー額を入れると判定が出ます</div>';$("counter").textContent="";$("breakdown").innerHTML="";
+    $("k_offer").textContent="—";$("k_offer_r").textContent="";$("verdict").className="verdict none";$("verdict").innerHTML='<div class="big">—</div><div class="msg">オファー額を入れると判定が出ます</div>';
+    $("ctrnote").textContent="";$("breakdown").innerHTML="";
   }
-  for(let d=0;d<=30;d+=5)rows.push(+(list*(1-d/100)).toFixed(2));
+  const ctr=num("ctr")>0?num("ctr"):sug;
+  $("ctr").placeholder=sug?String(sug):"";
+  $("ctrmsg").value=ctrMsg(ctr||0);
+
+  let rows=[];
+  if(offer>0)rows.push(offer);
+  if(list>0)for(let d=0;d<=30;d+=5)rows.push(+(list*(1-d/100)).toFixed(2));
   rows.push(+minP.toFixed(2));
   rows=[...new Set(rows)].filter(v=>v>0).sort((a,b)=>b-a);
-  $("ladder").innerHTML=rows.map(p=>{const r=profit(p);const c=cls(r.margin)+(offer>0&&Math.abs(p-offer)<0.005?" cur":"");
-    const tag=Math.abs(p-minP)<0.005?" ←目標ライン":"";
-    return `<tr class="${c}"><td>${money(p)}${tag}</td><td>${Math.round((1-p/list)*100)}%</td><td>${yen(r.margin)}</td><td>${yen(r.withR)}</td></tr>`}).join("");
+  $("ladder").innerHTML=rows.map(p=>{const r=evalP(p);const k=cls(r.diff)+(offer>0&&Math.abs(p-offer)<0.005?" cur":"");
+    const tag=Math.abs(p-minP)<0.005?" ←最低ライン":"";
+    return `<tr class="${k}"><td>${money(p)}${tag}</td><td>${list>0?Math.round((1-p/list)*100)+"%":"—"}</td><td>${usd1(r.diff)}</td><td>${yen(r.prof)}</td><td>${yen(r.withR)}</td></tr>`}).join("");
 }
 $("reset").onclick=()=>{for(const k in DEF)$(k).value=DEF[k];fetchFx();};
 $("fxbtn").onclick=fetchFx;
-$("method").addEventListener("change",()=>{$("ship").value=st["ship_"+$("method").value]||"";calc();});
+$("copy").onclick=async()=>{
+  const t=$("ctrmsg").value;
+  try{await navigator.clipboard.writeText(t);}catch(e){$("ctrmsg").select();document.execCommand("copy");}
+  $("copy").textContent="コピーしました";setTimeout(()=>$("copy").textContent="文面をコピー",1500);
+};
 load();
-document.querySelectorAll("input,select").forEach(e=>{if(e.id!=="method")e.addEventListener("input",calc);});
+document.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",calc));
 calc();fetchFx();
 </script>
 </body>
